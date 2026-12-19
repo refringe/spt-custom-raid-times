@@ -3,23 +3,19 @@ using SPTarkov.Reflection.Patching;
 using SPTarkov.Server.Core.Models.Common;
 using SPTarkov.Server.Core.Models.Eft.Game;
 using SPTarkov.Server.Core.Models.Spt.Location;
-using SPTarkov.Server.Core.Services;
+using SPTarkov.Server.Core.Models.Spt.Tables;
+using SPTarkov.Server.Core.Services.InRaid;
 
 namespace CustomRaidTimes.Patches;
 
-/// <summary>
-/// Patch on RaidTimeAdjustmentService.GetRaidAdjustments.
-///
-/// Prevents the server from reducing scav raid times when overrideScav is enabled. The patched method returns the base
-/// escape time limit (already set by our mod) with no simulated raid start offset.
-/// </summary>
+/// <summary>Replaces the scav raid adjustments with the full custom raid time and no simulated start offset.</summary>
 public class ScavRaidTimePatch : AbstractPatch
 {
-    private static DatabaseService? _databaseService;
+    private static LocationTable? _locationTable;
 
-    public ScavRaidTimePatch(DatabaseService databaseService)
+    public ScavRaidTimePatch(LocationTable locationTable)
     {
-        _databaseService = databaseService;
+        _locationTable = locationTable;
     }
 
     protected override MethodBase GetTargetMethod()
@@ -30,12 +26,12 @@ public class ScavRaidTimePatch : AbstractPatch
     [PatchPostfix]
     public static void Postfix(ref RaidChanges __result, MongoId sessionId, GetRaidTimeRequest request)
     {
-        if (_databaseService == null)
+        if (_locationTable == null)
         {
             return;
         }
 
-        var location = _databaseService.GetLocation(request.Location?.ToLower() ?? "");
+        var location = _locationTable.GetLocation(request.Location?.ToLowerInvariant() ?? "");
         if (location?.Base == null)
         {
             return;

@@ -84,7 +84,7 @@
             return;
         }
 
-        var result = await DialogService.ShowMessageBox(
+        var result = await DialogService.ShowMessageBoxAsync(
             "Delete Entry",
             $"Remove entry #{index + 1}?",
             yesText: "Delete",

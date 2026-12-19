@@ -1,30 +1,25 @@
 using System.Reflection;
 using CustomRaidTimes.Models;
+using SPTarkov.Common.Models.Logging;
 using SPTarkov.DI.Annotations;
 using SPTarkov.Server.Core.DI;
-using SPTarkov.Server.Core.Helpers;
-using SPTarkov.Server.Core.Models.Utils;
+using SPTarkov.Server.Core.Helpers.Server;
 
 namespace CustomRaidTimes.Services;
 
-[Injectable(InjectionType.Singleton, TypePriority = OnLoadOrder.PreSptModLoader + 1)]
-public class ConfigService(
-    ISptLogger<ConfigService> logger,
-    ModHelper modHelper) : IOnLoad
+[Injectable(InjectionType.Singleton, TypePriority = OnLoadOrder.Preload + 1)]
+public class ConfigService(ISptLogger<ConfigService> logger, ModHelper modHelper) : IOnLoad
 {
     public ModConfig Config { get; private set; } = new();
 
-    public Task OnLoad()
+    public Task OnLoadAsync(CancellationToken cancellationToken)
     {
         ReloadFromDisk();
         logger.Info($"[CustomRaidTimes] Config service loaded.");
         return Task.CompletedTask;
     }
 
-    /// <summary>
-    /// Reloads the configuration from disk into the in-memory model.
-    /// Falls back to default config if the file is missing or corrupt.
-    /// </summary>
+    /// <summary>Reloads the configuration from disk, keeping the current config if the file cannot be read.</summary>
     public void ReloadFromDisk()
     {
         try
@@ -39,9 +34,7 @@ public class ConfigService(
         }
     }
 
-    /// <summary>
-    /// Saves the current in-memory config to disk.
-    /// </summary>
+    /// <summary>Saves the current in-memory config to disk.</summary>
     public async Task SaveAsync()
     {
         try

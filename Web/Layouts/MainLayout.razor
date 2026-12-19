@@ -1,35 +1,29 @@
-@using SPTarkov.Server.Web.Components.Layout
-@inherits BaseMudBlazorLayout
+@using SPTarkov.Server.Web.Layout
+@inherits LayoutComponentBase
+@layout BaseMudBlazorLayout
 @inject ConfigService ConfigService
 @inject CustomRaidTimesPlugin Plugin
 @inject ISnackbar Snackbar
 
-<HeadContent>
-    <link href="@Assets["_content/MudBlazor/MudBlazor.min.css"]" rel="stylesheet" />
-</HeadContent>
+<PageTitle>Custom Raid Times</PageTitle>
 
-<MudThemeProvider IsDarkMode="true" />
-<MudPopoverProvider />
-<MudDialogProvider />
-<MudSnackbarProvider />
-
-<MudLayout>
-    <MudAppBar Elevation="1">
-        <MudImage Src="/CustomRaidTimes/Thumbnail.png" Height="32" Class="mr-2" />
-        <MudText Typo="Typo.h6">Custom Raid Times</MudText>
-        <MudSpacer />
-        <MudButton Variant="Variant.Filled" Color="Color.Primary"
-                   StartIcon="@Icons.Material.Filled.Save"
-                   OnClick="SaveConfig">
-            Save
-        </MudButton>
-    </MudAppBar>
-    <MudMainContent Class="pa-4 mt-16">
-        @Body
-    </MudMainContent>
-</MudLayout>
-
-<script src="@Assets["_content/MudBlazor/MudBlazor.min.js"]"></script>
+<div class="spt-page pa-4">
+    <MudGrid Justify="Justify.Center">
+        <MudItem xs="12" sm="12" md="11" lg="10">
+            <MudStack Row="true" AlignItems="AlignItems.Center" Class="mb-4">
+                <MudImage Src="/CustomRaidTimes/Thumbnail.png" Height="32" Class="mr-2" />
+                <MudText Typo="Typo.h5">Custom Raid Times</MudText>
+                <MudSpacer />
+                <MudButton Variant="Variant.Filled" Color="Color.Primary"
+                           StartIcon="@Icons.Material.Filled.Save"
+                           OnClick="SaveConfig">
+                    Save
+                </MudButton>
+            </MudStack>
+        </MudItem>
+    </MudGrid>
+    @Body
+</div>
 
 @code {
     private async Task SaveConfig()

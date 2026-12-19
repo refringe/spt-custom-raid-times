@@ -9,10 +9,7 @@ public class ModConfig
     public RaidTimesSettings RaidTimes { get; set; } = new();
     public TrainScheduleSettings TrainSchedule { get; set; } = new();
 
-    /// <summary>
-    /// Maps SPT database location keys to (config JSON key, human-readable label).
-    /// Single source of truth for all location references across the mod and web UI.
-    /// </summary>
+    /// <summary>Maps SPT database location keys to their config key and human-readable label.</summary>
     public static readonly Dictionary<string, (string ConfigKey, string Label)> LocationMap = new()
     {
         ["Bigmap"] = ("customs", "Customs"),
@@ -46,8 +43,10 @@ public class ModConfig
 
         if (root.TryGetProperty("raidTimes", out var raidTimes))
         {
-            config.RaidTimes.OverrideAll = raidTimes.TryGetProperty("overrideAll", out var oa) && oa.ValueKind == JsonValueKind.True;
-            config.RaidTimes.OverrideScav = raidTimes.TryGetProperty("overrideScav", out var os) && os.ValueKind == JsonValueKind.True;
+            config.RaidTimes.OverrideAll =
+                raidTimes.TryGetProperty("overrideAll", out var oa) && oa.ValueKind == JsonValueKind.True;
+            config.RaidTimes.OverrideScav =
+                raidTimes.TryGetProperty("overrideScav", out var os) && os.ValueKind == JsonValueKind.True;
 
             if (raidTimes.TryGetProperty("override", out var overrideEl))
             {
@@ -69,7 +68,8 @@ public class ModConfig
         if (root.TryGetProperty("trainSchedule", out var trainSchedule))
         {
             // Default to true if the "auto" property is missing from the config
-            config.TrainSchedule.Auto = !trainSchedule.TryGetProperty("auto", out var a) || a.ValueKind == JsonValueKind.True;
+            config.TrainSchedule.Auto =
+                !trainSchedule.TryGetProperty("auto", out var a) || a.ValueKind == JsonValueKind.True;
 
             if (trainSchedule.TryGetProperty("static", out var s))
             {
@@ -95,17 +95,13 @@ public class ModConfig
     {
         var root = new JsonObject
         {
-            ["general"] = new JsonObject
-            {
-                ["enabled"] = General.Enabled,
-                ["debug"] = General.Debug
-            },
+            ["general"] = new JsonObject { ["enabled"] = General.Enabled, ["debug"] = General.Debug },
             ["raidTimes"] = new JsonObject
             {
                 ["overrideAll"] = RaidTimes.OverrideAll,
                 ["override"] = RaidTimes.Override.ToJsonNode(),
                 ["customTimes"] = BuildCustomTimesNode(),
-                ["overrideScav"] = RaidTimes.OverrideScav
+                ["overrideScav"] = RaidTimes.OverrideScav,
             },
             ["trainSchedule"] = new JsonObject
             {
@@ -114,9 +110,9 @@ public class ModConfig
                 {
                     ["arriveEarliestMinutes"] = TrainSchedule.Static.ArriveEarliestMinutes,
                     ["arriveLatestMinutes"] = TrainSchedule.Static.ArriveLatestMinutes,
-                    ["trainWaitSeconds"] = TrainSchedule.Static.TrainWaitSeconds
-                }
-            }
+                    ["trainWaitSeconds"] = TrainSchedule.Static.TrainWaitSeconds,
+                },
+            },
         };
 
         var options = new JsonSerializerOptions { WriteIndented = true };
@@ -209,11 +205,7 @@ public class TimeSetting
     {
         if (element.ValueKind == JsonValueKind.Number)
         {
-            return new TimeSetting
-            {
-                IsWeighted = false,
-                SimpleValue = element.GetInt32()
-            };
+            return new TimeSetting { IsWeighted = false, SimpleValue = element.GetInt32() };
         }
 
         if (element.ValueKind == JsonValueKind.Array)
@@ -224,11 +216,7 @@ public class TimeSetting
                 entries.Add(WeightedEntry.FromJsonElement(item));
             }
 
-            return new TimeSetting
-            {
-                IsWeighted = true,
-                Entries = entries
-            };
+            return new TimeSetting { IsWeighted = true, Entries = entries };
         }
 
         return new TimeSetting();

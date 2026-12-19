@@ -1,40 +1,45 @@
 using CustomRaidTimes.Models;
 using CustomRaidTimes.Patches;
 using CustomRaidTimes.Services;
+using SPTarkov.Common.Models.Logging;
 using SPTarkov.DI.Annotations;
 using SPTarkov.Server.Core.DI;
+using SPTarkov.Server.Core.Helpers.Server;
 using SPTarkov.Server.Core.Models.Eft.Common;
 using SPTarkov.Server.Core.Models.Enums;
 using SPTarkov.Server.Core.Models.Spt.Mod;
-using SPTarkov.Server.Core.Models.Utils;
-using SPTarkov.Server.Core.Helpers;
-using SPTarkov.Server.Core.Services;
+using SPTarkov.Server.Core.Models.Spt.Tables;
 using SPTarkov.Server.Web;
 
 namespace CustomRaidTimes;
 
-public record ModMetadata : AbstractModMetadata, IModWebMetadata
+public record ModMetadata : IModMetadata, IModBlazorMetadata
 {
-    public override string ModGuid { get; init; } = "com.refringe.customraidtimes";
-    public override string Name { get; init; } = "CustomRaidTimes";
-    public override string Author { get; init; } = "Refringe";
-    public override List<string>? Contributors { get; init; }
-    public override SemanticVersioning.Version Version { get; init; } = new("2.0.2");
-    public override SemanticVersioning.Range SptVersion { get; init; } = new("~4.0.0");
+    public string ModGuid { get; init; } = "com.refringe.customraidtimes";
+    public string Name { get; init; } = "CustomRaidTimes";
+    public string Author { get; init; } = "Refringe";
+    public List<string>? Contributors { get; init; }
+    public SemanticVersioning.Version Version { get; init; } = new("2.1.0");
+    public SemanticVersioning.Range SptVersion { get; init; } = new("~4.1.0");
+    public bool HasPrepatcher { get; init; }
 
-    public override List<string>? Incompatibilities { get; init; }
-    public override Dictionary<string, SemanticVersioning.Range>? ModDependencies { get; init; }
-    public override string? Url { get; init; } = "https://github.com/refringe/CustomRaidTimes";
-    public override bool? IsBundleMod { get; init; }
-    public override string License { get; init; } = "MIT";
+    public List<string>? Incompatibilities { get; init; }
+    public Dictionary<string, SemanticVersioning.Range>? ModDependencies { get; init; }
+    public string? Url { get; init; } = "https://github.com/refringe/spt-custom-raid-times";
+    public string License { get; init; } = "MIT";
+
+    public string? WWWRootUrl { get; init; }
+    public string? HomePage { get; init; } = "/custom-raid-times";
+    public string? HomePageDescription { get; init; } = "Configure raid times and train schedules.";
 }
 
-[Injectable(TypePriority = OnLoadOrder.PostDBModLoader + 1)]
+[Injectable(TypePriority = OnLoadOrder.SaveCallbacks - 1)]
 public class CustomRaidTimesPlugin(
     ISptLogger<CustomRaidTimesPlugin> logger,
-    DatabaseService databaseService,
+    LocationTable locationTable,
     ConfigService configService,
-    HttpServerHelper httpServerHelper) : IOnLoad
+    HttpServerHelper httpServerHelper
+) : IOnLoad
 {
     // Train schedule constants
     private const int AnimateSec = 97;
@@ -46,7 +51,7 @@ public class CustomRaidTimesPlugin(
     private const double BufferAdjustmentMaxPercent = 0.65;
     private const double BufferAdjustmentMinPercent = 0.2;
 
-    public Task OnLoad()
+    public Task OnLoadAsync(CancellationToken cancellationToken)
     {
         var config = configService.Config;
 
@@ -58,7 +63,7 @@ public class CustomRaidTimesPlugin(
 
         if (config.RaidTimes.OverrideScav)
         {
-            new ScavRaidTimePatch(databaseService).Enable();
+            new ScavRaidTimePatch(locationTable).Enable();
             if (config.General.Debug)
             {
                 logger.Info($"[CustomRaidTimes] Scav raid time override enabled.");
@@ -104,7 +109,7 @@ public class CustomRaidTimesPlugin(
     private void ProcessAllLocations()
     {
         var config = configService.Config;
-        var locations = databaseService.GetLocations().GetDictionary();
+        var locations = locationTable.GetDictionary();
 
         foreach (var (locationKey, (configKey, label)) in ModConfig.LocationMap)
         {
@@ -158,7 +163,11 @@ public class CustomRaidTimesPlugin(
 
         // Calculate train schedule
         var trainWaitSec = (double)GetRandomTrainWaitTime();
-        var (trainArriveEarliest, trainArriveLatest) = GetInitialTrainArrivalTimes(raidTimeSec, trainExtractWaitSec, trainWaitSec);
+        var (trainArriveEarliest, trainArriveLatest) = GetInitialTrainArrivalTimes(
+            raidTimeSec,
+            trainExtractWaitSec,
+            trainWaitSec
+        );
 
         if (!config.TrainSchedule.Auto)
         {
@@ -183,10 +192,16 @@ public class CustomRaidTimesPlugin(
         // If the latest arrival is invalid, reduce the wait time until it fits
         if (trainArriveLatest <= 0)
         {
-            (trainArriveEarliest, trainArriveLatest, trainWaitSec) = AdjustForLateTrain(trainWaitSec, raidTimeSec, trainExtractWaitSec);
+            (trainArriveEarliest, trainArriveLatest, trainWaitSec) = AdjustForLateTrain(
+                trainWaitSec,
+                raidTimeSec,
+                trainExtractWaitSec
+            );
             if (trainArriveLatest < 0)
             {
-                logger.Warning($"[CustomRaidTimes] {humanName} Train Schedule - Train cannot depart before the end of the raid. Raid time is too short.");
+                logger.Warning(
+                    $"[CustomRaidTimes] {humanName} Train Schedule - Train cannot depart before the end of the raid. Raid time is too short."
+                );
             }
         }
 
@@ -209,10 +224,16 @@ public class CustomRaidTimesPlugin(
         var earliestMin = (trainArriveEarliest / 60).ToString("F2");
         var latestMin = (trainArriveLatest / 60).ToString("F2");
         var waitMin = (trainWaitSec / 60).ToString("F2");
-        logger.Info($"[CustomRaidTimes] {humanName} Train Schedule - Earliest: {earliestMin} min, Latest: {latestMin} min, Wait: {waitMin} min.");
+        logger.Info(
+            $"[CustomRaidTimes] {humanName} Train Schedule - Earliest: {earliestMin} min, Latest: {latestMin} min, Wait: {waitMin} min."
+        );
     }
 
-    private static (double Earliest, double Latest) GetInitialTrainArrivalTimes(double raidTimeSec, double trainExtractWaitSec, double trainWaitSec)
+    private static (double Earliest, double Latest) GetInitialTrainArrivalTimes(
+        double raidTimeSec,
+        double trainExtractWaitSec,
+        double trainWaitSec
+    )
     {
         var latestArrival = GetLatestTrainArrivalTime(raidTimeSec, trainExtractWaitSec, trainWaitSec);
         var earliestArrival = latestArrival - ArriveRandomRangeSec;
@@ -225,7 +246,11 @@ public class CustomRaidTimesPlugin(
         return (earliestArrival, latestArrival);
     }
 
-    private static (double Earliest, double Latest, double WaitSec) AdjustForLateTrain(double trainWaitSec, double raidTimeSec, double trainExtractWaitSec)
+    private static (double Earliest, double Latest, double WaitSec) AdjustForLateTrain(
+        double trainWaitSec,
+        double raidTimeSec,
+        double trainExtractWaitSec
+    )
     {
         var adjustedWaitSec = trainWaitSec;
         double latestArrival;
@@ -257,8 +282,8 @@ public class CustomRaidTimesPlugin(
     /// </summary>
     private static double GetAdjustmentTime(double trainArriveEarliest)
     {
-        var adjustmentPercentage = Random.Shared.NextDouble()
-            * (BufferAdjustmentMaxPercent - BufferAdjustmentMinPercent)
+        var adjustmentPercentage =
+            Random.Shared.NextDouble() * (BufferAdjustmentMaxPercent - BufferAdjustmentMinPercent)
             + BufferAdjustmentMinPercent;
         return Math.Floor(trainArriveEarliest * adjustmentPercentage);
     }
